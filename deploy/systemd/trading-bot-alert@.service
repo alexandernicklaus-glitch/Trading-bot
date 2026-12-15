@@ -1,0 +1,8 @@
+[Unit]
+Description=Alert when %i fails
+
+[Service]
+Type=oneshot
+User=__USER__
+WorkingDirectory=__APP_DIR__
+ExecStart=__APP_DIR__/.venv/bin/python scripts/alert.py "SERVER: %i failed. Check: bash deploy/status.sh"

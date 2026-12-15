@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the crypto bot after the daily candle closes (every day 00:15 UTC)
+
+[Timer]
+OnCalendar=*-*-* 00:15:00 UTC
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

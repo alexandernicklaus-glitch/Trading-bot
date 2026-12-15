@@ -1,0 +1,38 @@
+# FOREX settings. Copy to config/settings.yaml (or pass --config) and edit.
+account_name: member_a_fx
+live_confirmed: false      # scheduled LIVE runs also need this set to true (second safety switch)
+mode: paper                # paper = OANDA practice account. live = REAL MONEY.
+broker: sim                # sim (built-in), oanda, or ibkr
+
+# Major pairs only: the deepest, cheapest markets. OANDA format.
+symbols: [EUR_USD, GBP_USD, USD_JPY, AUD_USD, USD_CAD, USD_CHF, NZD_USD]
+qty_step: 1                # OANDA trades in 1-unit steps
+account_currency: AUD      # positions sized and profit counted in AUD (needs AUD_USD in symbols)
+
+strategy:
+  allow_short: true        # currencies trend both ways, so we can be long or short
+  trend_ma_days: 200
+  momentum_days: 252
+  vol_days: 60
+  periods_per_year: 260    # forex trades ~5 days a week
+  regime_filter: false     # true = half size when a market is unusually stormy (test it first)
+  regime_cut: 0.5
+  regime_quantile: 0.8
+  target_vol_per_position: 0.08
+
+liquidity:
+  enabled: false           # forex volume data is tick counts, not money; we use a list of majors instead
+
+risk:
+  max_position_pct: 1.0    # max notional per pair = 100% of equity (1:1 on that pair)
+  max_gross_exposure: 3.0  # total notional <= 3x equity. Legal retail max is 30:1; we use 3:1.
+  daily_loss_limit_pct: 0.02
+  max_drawdown_stop_pct: 0.15
+  max_orders_per_run: 10
+  rebalance_threshold: 0.05
+  price_sanity_pct: 0.05
+
+backtest:
+  start_cash: 10000
+  cost_bps: 1.5            # spread + slippage per trade on majors (~1-2 pips)
+  financing_pct_per_year: 1.0   # overnight swap cost on open positions (can be +/-; assume a cost)

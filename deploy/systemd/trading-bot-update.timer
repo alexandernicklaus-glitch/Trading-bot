@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for approved code updates (daily 18:00 Sydney, away from trading times)
+
+[Timer]
+OnCalendar=*-*-* 18:00:00 Australia/Sydney
+Persistent=true
+
+[Install]
+WantedBy=timers.target

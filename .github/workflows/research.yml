@@ -1,0 +1,71 @@
+# Run research in GitHub's cloud with one click - no Python on your computer needed.
+# GitHub repo > Actions tab > "research-reports" > Run workflow > choose what to run.
+# When it finishes, download the "reports" file at the bottom of the run page and open the .html files.
+# Forex needs OANDA_API_TOKEN and OANDA_ACCOUNT_ID saved under repo Settings > Secrets and variables > Actions.
+name: research-reports
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "What to run"
+        type: choice
+        options: [crypto, forex, quant-lab, all]
+        default: crypto
+      quick:
+        description: "Quick mode (smaller parameter grid, faster)"
+        type: boolean
+        default: true
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OANDA_API_TOKEN: ${{ secrets.OANDA_API_TOKEN }}
+      OANDA_ACCOUNT_ID: ${{ secrets.OANDA_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt ccxt yfinance
+
+      - name: Safety tests
+        run: pytest -q
+
+      - name: Crypto research
+        if: inputs.what == 'crypto' || inputs.what == 'all'
+        run: |
+          python scripts/download_data.py --config config/settings.crypto_usd.example.yaml --exchange coinbase
+          python run_research.py --config config/settings.crypto_usd.example.yaml ${{ inputs.quick && '--quick' || '' }} --note "GitHub run"
+
+      - name: Forex research
+        if: (inputs.what == 'forex' || inputs.what == 'all') && env.OANDA_API_TOKEN != ''
+        run: |
+          python scripts/download_data.py --config config/settings.forex.example.yaml
+          python run_research.py --config config/settings.forex.example.yaml ${{ inputs.quick && '--quick' || '' }} --note "GitHub run"
+
+      - name: Forex skipped (no OANDA secrets)
+        if: (inputs.what == 'forex' || inputs.what == 'all') && env.OANDA_API_TOKEN == ''
+        run: echo "::warning::Add OANDA_API_TOKEN and OANDA_ACCOUNT_ID as repository secrets to run forex research."
+
+      - name: Quant lab (MA crossover, Markowitz, Black-Scholes, Monte Carlo)
+        if: inputs.what == 'quant-lab' || inputs.what == 'all'
+        run: |
+          python scripts/download_market_data.py --start 2016-01-01
+          python scripts/quant_lab.py --ma GC=F BTC-USD ETH-USD --markowitz GC=F BTC-USD ETH-USD SPY TLT \
+            --options GC=F BTC-USD --montecarlo GC=F BTC-USD
+
+      - name: Save reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            reports/
+            research/trial_log.csv
+          if-no-files-found: warn
+          retention-days: 30

@@ -1,0 +1,14 @@
+[Unit]
+Description=Trading bot - forex run
+After=network-online.target
+Wants=network-online.target
+OnFailure=trading-bot-alert@%n.service
+
+[Service]
+Type=oneshot
+User=__USER__
+WorkingDirectory=__APP_DIR__
+ExecStart=__APP_DIR__/.venv/bin/python run_bot.py --config config/fx.yaml --scheduled
+StandardOutput=append:__APP_DIR__/logs/fx-run.log
+StandardError=append:__APP_DIR__/logs/fx-run.log
+TimeoutStartSec=600

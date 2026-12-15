@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the forex bot after the New York close (Tue-Sat 08:30 Sydney)
+
+[Timer]
+OnCalendar=Tue..Sat *-*-* 08:30:00 Australia/Sydney
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,16 @@
+# HARD CEILINGS: no settings file may go beyond these. Checked by scripts/check_limits.py
+# in GitHub (every change) and on each server (every update). Changing THIS file needs
+# a pull request approved by a second team member.
+
+forex:
+  max_gross_exposure: 5.0       # leverage never above 5:1 (legal retail max is 30:1)
+  max_position_pct: 1.5
+  daily_loss_limit_pct: 0.05
+  max_drawdown_stop_pct: 0.30
+
+crypto:
+  max_gross_exposure: 1.0       # never borrow for crypto
+  max_position_pct: 0.5
+  daily_loss_limit_pct: 0.10
+  max_drawdown_stop_pct: 0.40
+  allow_short: false

@@ -1,0 +1,10 @@
+.env
+config/settings.yaml
+logs/
+state/
+KILL
+__pycache__/
+*.pyc
+data/*.csv
+config/fx.yaml
+config/crypto.yaml

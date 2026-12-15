@@ -1,0 +1,13 @@
+[Unit]
+Description=Trading bot - safe update from git (tests must pass or it rolls back)
+After=network-online.target
+Wants=network-online.target
+OnFailure=trading-bot-alert@%n.service
+
+[Service]
+Type=oneshot
+User=__USER__
+WorkingDirectory=__APP_DIR__
+ExecStart=/bin/bash __APP_DIR__/deploy/update.sh
+StandardOutput=append:__APP_DIR__/logs/update.log
+StandardError=append:__APP_DIR__/logs/update.log

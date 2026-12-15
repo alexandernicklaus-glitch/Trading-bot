@@ -1,0 +1,42 @@
+# Runs on every push and every pull request. A change can only be merged when this passes
+# (turn on "Require status checks to pass" + "Require a pull request review" for main:
+#  GitHub repo > Settings > Branches > Add branch protection rule).
+name: safety-checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: 1. Safety tests
+        run: pytest -q
+
+      - name: 2. Hard limits and no secrets in git
+        run: python scripts/check_limits.py
+
+      - name: 3. Smoke test - forex (fake data)
+        run: |
+          python scripts/make_sample_data.py --config config/settings.forex.example.yaml
+          python run_backtest.py --config config/settings.forex.example.yaml
+          python run_bot.py --config config/settings.forex.example.yaml --dry-run
+          rm -f data/*.csv
+
+      - name: 4. Smoke test - crypto (fake data)
+        run: |
+          python scripts/make_sample_data.py --config config/settings.crypto.example.yaml
+          python run_backtest.py --config config/settings.crypto.example.yaml
+          python run_bot.py --config config/settings.crypto.example.yaml --dry-run

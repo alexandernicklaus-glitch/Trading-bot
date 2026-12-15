@@ -1,0 +1,44 @@
+# RESEARCH settings: same crypto strategy on USD pairs, which have long history on Coinbase.
+# Download: python scripts/download_data.py --config config/settings.crypto_usd.example.yaml --exchange coinbase
+# CRYPTO settings (spot, no leverage, long only). Copy to config/settings.yaml and edit.
+account_name: research_crypto_usd
+live_confirmed: false      # scheduled LIVE runs also need this set to true (second safety switch)
+mode: paper                # paper = real prices, pretend account. live = REAL MONEY.
+broker: sim                # sim (built-in) or crypto (CCXT; default exchange Kraken)
+quote_currency: USD
+account_currency: USD
+
+# Large, liquid coins only. CCXT format.
+symbols: [BTC/USD, ETH/USD, SOL/USD, XRP/USD]
+qty_step: 0.00001
+
+strategy:
+  allow_short: false       # spot crypto: we only own coins or hold cash
+  trend_ma_days: 100       # crypto trends are shorter-lived than in FX/stocks; a starting point to TEST
+  momentum_days: 90
+  vol_days: 60
+  periods_per_year: 365    # crypto trades every day
+  regime_filter: false     # true = half size when a market is unusually stormy (test it first)
+  regime_cut: 0.5
+  regime_quantile: 0.8
+  target_vol_per_position: 0.20
+
+liquidity:
+  enabled: true
+  min_avg_daily_value: 1000000   # skip coins trading < US$1m per day
+  max_pct_of_daily_value: 0.01
+  liquidity_days: 30
+
+risk:
+  max_position_pct: 0.25   # no coin above 25% of the account
+  max_gross_exposure: 1.0  # never more than 100% invested: no leverage
+  daily_loss_limit_pct: 0.05     # crypto moves more; 5% daily stop
+  max_drawdown_stop_pct: 0.25
+  max_orders_per_run: 10
+  rebalance_threshold: 0.03
+  price_sanity_pct: 0.15
+
+backtest:
+  start_cash: 10000
+  cost_bps: 40             # exchange taker fee + spread at small size (~0.4%)
+  financing_pct_per_year: 0

@@ -1,0 +1,14 @@
+pandas>=2.0
+numpy>=1.24
+pyyaml>=6.0
+python-dotenv>=1.0
+requests>=2.31
+pytest>=7.0
+scipy>=1.10         # Markowitz optimiser
+matplotlib>=3.7     # quant lab report charts
+
+# Install what you use:
+# yfinance>=0.2         # gold / ETF history for the quant lab
+# ccxt>=4.0              # crypto exchanges (broker: crypto) and crypto data download
+# ib_async>=1.0          # Interactive Brokers (broker: ibkr)
+# alpaca-py>=0.30        # Alpaca US stocks (broker: alpaca)
