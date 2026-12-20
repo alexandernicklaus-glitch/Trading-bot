@@ -14,3 +14,9 @@ crypto:
   daily_loss_limit_pct: 0.10
   max_drawdown_stop_pct: 0.40
   allow_short: false
+
+perps:                          # perpetual futures (Hyperliquid etc.)
+  max_gross_exposure: 2.0       # ASIC caps retail crypto derivative leverage at 2:1
+  max_position_pct: 1.0
+  daily_loss_limit_pct: 0.08
+  max_drawdown_stop_pct: 0.35

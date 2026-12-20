@@ -16,7 +16,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def market_type(cfg: dict) -> str:
-    """Forex or crypto, judged from the settings."""
+    """Forex, crypto (spot) or perps, judged from the settings."""
+    if cfg.get("broker") == "perps" or any(":" in str(s) for s in cfg.get("symbols", [])):
+        return "perps"
     return "crypto" if cfg.get("strategy", {}).get("periods_per_year") == 365 or "/" in str(cfg.get("symbols", [""])[0]) else "forex"
 
 

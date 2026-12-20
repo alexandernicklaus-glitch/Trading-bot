@@ -96,9 +96,19 @@ class RiskManager:
 
     # ---------- weight limits ----------
     def limit_weights(self, raw: dict[str, float]) -> dict[str, float]:
-        """Cap each position and total exposure (leverage), longs and shorts alike."""
-        cap = self.p["max_position_pct"]
-        w = {s: max(-cap, min(x, cap)) for s, x in raw.items()}
+        """Cap each position, each group of related markets, and total exposure (leverage)."""
+        caps = self.p.get("position_caps") or {}
+        w = {}
+        for s, x in raw.items():
+            cap = caps.get(s, self.p["max_position_pct"])
+            w[s] = max(-cap, min(x, cap))
+        # Groups of markets that move together (e.g. BTC and HYPE) share one cap.
+        for name, g in (self.p.get("groups") or {}).items():
+            members = [s for s in g["symbols"] if s in w]
+            g_gross = sum(abs(w[s]) for s in members)
+            if g_gross > g["max_gross"] > 0:
+                for s in members:
+                    w[s] *= g["max_gross"] / g_gross
         gross = sum(abs(x) for x in w.values())
         max_gross = self.p["max_gross_exposure"]   # 1.0 = no leverage, 2.0 = 2:1
         if gross > max_gross:

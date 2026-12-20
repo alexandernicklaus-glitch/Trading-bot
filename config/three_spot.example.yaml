@@ -1,0 +1,65 @@
+# THREE-MARKET BOT, SPOT (default and the simplest legal route for Australians)
+# BTC, HYPE and gold on Kraken (AUSTRAC-registered), owned outright: no borrowing, no shorting.
+# Gold = PAXG, a token backed 1:1 by one troy ounce of London gold, so it tracks XAU/USD.
+# Copy to config/three.yaml. Research data: python scripts/download_three.py
+account_name: member_a_three
+live_confirmed: false      # scheduled LIVE runs also need this set to true (second safety switch)
+mode: paper                # paper = real Kraken prices, pretend account. live = REAL MONEY.
+broker: sim                # sim (backtests) or crypto (Kraken via CCXT)
+quote_currency: USD
+account_currency: USD
+
+symbols: [BTC/USD, HYPE/USD, PAXG/USD]
+qty_step: 0.00001
+
+strategy:
+  allow_short: false       # spot: own the asset or hold cash
+  periods_per_year: 365    # all three trade every day on Kraken
+  trend_ma_days: 100       # crypto default: price above its 100-day average...
+  momentum_days: 90        # ...and up over the last 90 days
+  vol_days: 60
+  target_vol_per_position: 0.20
+  regime_filter: true      # half size when a market is unusually stormy (check it in the research report)
+  regime_cut: 0.5
+  regime_quantile: 0.8
+  per_symbol:              # starting points to TEST, not proven settings
+    PAXG/USD:              # gold trends slowly: use the classic 200-day / 12-month rule
+      trend_ma_days: 200
+      momentum_days: 252
+      target_vol_per_position: 0.12
+    HYPE/USD:              # only ~2 years of history: shorter look-backs, smaller risk budget
+      trend_ma_days: 50
+      momentum_days: 60
+      target_vol_per_position: 0.15
+
+liquidity:
+  enabled: true
+  min_avg_daily_value: 1000000   # skip a market trading < US$1m a day on Kraken
+  max_pct_of_daily_value: 0.01
+  liquidity_days: 30
+
+risk:
+  max_position_pct: 0.45         # no market above 45% of the account
+  position_caps:
+    HYPE/USD: 0.25               # HYPE is the riskiest: never more than 25%
+  groups:
+    crypto:                      # BTC and HYPE usually move together: cap them as one bet
+      symbols: [BTC/USD, HYPE/USD]
+      max_gross: 0.60
+  max_gross_exposure: 1.0        # never more than 100% invested
+  daily_loss_limit_pct: 0.06
+  max_drawdown_stop_pct: 0.30    # set this from the Monte Carlo section of the research report
+  max_orders_per_run: 6
+  rebalance_threshold: 0.03
+  price_sanity_pct: 0.15
+
+# Known events: no NEW or BIGGER positions within event_window_days (reductions still allowed).
+# HYPE core-contributor unlocks are monthly; check the dates (e.g. DefiLlama "Hyperliquid unlocks").
+events:
+  HYPE/USD: []                   # e.g. ["2027-01-06", "2027-02-06"]
+event_window_days: 1
+
+backtest:
+  start_cash: 10000
+  cost_bps: 40                   # Kraken taker fee + spread at small size (~0.4%)
+  financing_pct_per_year: 0

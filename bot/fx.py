@@ -15,7 +15,7 @@ def split(symbol: str) -> tuple[str, str]:
     for sep in ("/", "_"):
         if sep in symbol:
             base, quote = symbol.split(sep, 1)
-            return base, quote
+            return base, quote.split(":")[0]      # perps: "BTC/USDC:USDC" -> quote USDC
     return symbol, ""
 
 

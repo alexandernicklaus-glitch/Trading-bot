@@ -121,6 +121,17 @@ def run(args) -> int:
         limit = o.ref_price * (1.005 if o.qty > 0 else 0.995)
         ids.append(broker.submit_order(o.symbol, o.qty, limit_price=limit))
     log_event(acct, {"event": "orders_sent", "equity": equity, "order_ids": ids, **report})
+    stop_atr = cfg["risk"].get("protective_stop_atr")
+    if stop_atr and hasattr(broker, "protect"):
+        from bot.trade_mgmt import atr
+        for sym, qty in broker.positions().items():
+            a = float(atr(universe[sym], 14).iloc[-1])
+            last = float(universe[sym]["close"].iloc[-1])
+            stop = last - stop_atr * a if qty > 0 else last + stop_atr * a
+            try:
+                print(f"  protective stop {sym}: {stop:,.6g} ({broker.protect(sym, qty, stop)})")
+            except Exception as e:  # noqa: BLE001
+                alert(f"{tag} could not place protective stop on {sym}: {e}")
     alert(f"{tag} sent {len(ids)} orders. Equity {equity:,.2f}\n" + "\n".join(lines))
     return 0
 

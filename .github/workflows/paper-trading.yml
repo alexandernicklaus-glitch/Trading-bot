@@ -1,0 +1,127 @@
+# Automatic PAPER trading (pretend money, real prices) in GitHub's cloud. Free, nothing to install.
+#
+#   Three-market bot (BTC, HYPE, gold): every day 00:15 UTC (11:15am Sydney in summer, 10:15am in winter),
+#     both versions: spot on Kraken (PAXG for gold) and perps on Hyperliquid (xyz:GOLD). No keys needed.
+#   Forex:  Mon-Fri 21:30 UTC (after the New York close), only if OANDA_API_TOKEN and OANDA_ACCOUNT_ID
+#           are saved under repo Settings > Secrets and variables > Actions (OANDA PRACTICE account).
+#
+# Your pretend account and the bot's safety record are saved after every run on a separate branch
+# called "paper-state", so nothing is forgotten between days. Results: Actions tab > paper-trading > a run.
+# Pause it: add a file named KILL (containing "pause") to the main branch, or disable this workflow.
+# This workflow can ONLY run in paper mode. Real money needs your own server (deploy/setup_server.sh).
+name: paper-trading
+
+on:
+  schedule:
+    - cron: "15 0 * * *"      # crypto, daily
+    - cron: "30 21 * * 1-5"   # forex, weekdays
+  workflow_dispatch:
+    inputs:
+      market:
+        description: "Run now"
+        type: choice
+        options: [three, three-perps, crypto, forex]
+        default: three
+
+permissions:
+  contents: write              # needed to save the pretend account to the paper-state branch
+
+concurrency:
+  group: paper-trading         # never two runs at once
+  cancel-in-progress: false
+
+jobs:
+  paper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      max-parallel: 1          # one at a time, so each run loads the account the previous one saved
+      fail-fast: false
+      matrix:
+        market: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.market) || (github.event.schedule == '15 0 * * *' && '["three","three-perps"]' || '["forex"]')) }}
+    env:
+      MARKET: ${{ matrix.market }}
+      OANDA_API_TOKEN: ${{ secrets.OANDA_API_TOKEN }}
+      OANDA_ACCOUNT_ID: ${{ secrets.OANDA_ACCOUNT_ID }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Skip forex if no OANDA practice account is set up
+        if: env.MARKET == 'forex' && env.OANDA_API_TOKEN == ''
+        run: |
+          echo "::notice::Forex paper trading skipped: add OANDA_API_TOKEN and OANDA_ACCOUNT_ID secrets to enable it."
+          echo "SKIP=1" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v5
+        if: env.SKIP != '1'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        if: env.SKIP != '1'
+        run: pip install -q -r requirements.txt ccxt
+
+      - name: Safety tests
+        if: env.SKIP != '1'
+        run: pytest -q
+
+      - name: Load the saved pretend account
+        if: env.SKIP != '1'
+        run: |
+          if git fetch -q origin paper-state 2>/dev/null; then
+            git archive FETCH_HEAD | tar -x && echo "Loaded saved state:" && ls state logs 2>/dev/null || true
+          else
+            echo "First run: starting a new pretend account."
+          fi
+
+      - name: Make the paper settings (always PAPER mode)
+        if: env.SKIP != '1'
+        run: |
+          case "$MARKET" in
+            three)       SRC=config/three_spot.example.yaml;          BROKER=crypto; NAME=paper_three ;;
+            three-perps) SRC=config/three_perps.example.yaml;         BROKER=perps;  NAME=paper_three_perps ;;
+            crypto)      SRC=config/settings.crypto.example.yaml;     BROKER=crypto; NAME=paper_crypto ;;
+            *)           SRC=config/settings.forex.example.yaml;      BROKER=oanda;  NAME=paper_fx ;;
+          esac
+          sed -e "s/^broker: .*/broker: $BROKER/" -e "s/^mode: .*/mode: paper/" \
+              -e "s/^account_name: .*/account_name: $NAME/" -e "s/^live_confirmed: .*/live_confirmed: false/" \
+              "$SRC" > config/paper.yaml
+          grep -E '^(account_name|mode|broker):' config/paper.yaml
+          grep -q '^mode: paper' config/paper.yaml || { echo "Refusing: not paper mode"; exit 1; }
+          python scripts/check_limits.py config/paper.yaml
+
+      - name: Run the bot (paper)
+        if: env.SKIP != '1'
+        run: python run_bot.py --config config/paper.yaml --scheduled
+
+      - name: Account summary
+        if: env.SKIP != '1' && always()
+        run: python scripts/account.py --config config/paper.yaml --markdown >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Save the pretend account to the paper-state branch
+        if: env.SKIP != '1' && always()
+        run: |
+          set -e
+          git config user.name  "paper-trading-bot"
+          git config user.email "paper-trading-bot@users.noreply.github.com"
+          if git fetch -q origin paper-state 2>/dev/null; then
+            git worktree add -q /tmp/ps FETCH_HEAD
+            cd /tmp/ps && git switch -q -c paper-state
+          else
+            git worktree add -q --detach /tmp/ps
+            cd /tmp/ps && git switch -q --orphan paper-state
+          fi
+          mkdir -p state logs
+          cp -r "$GITHUB_WORKSPACE"/state/. state/ 2>/dev/null || true
+          cp -r "$GITHUB_WORKSPACE"/logs/.  logs/  2>/dev/null || true
+          rm -f state/*.lock
+          echo "Pretend-money account and logs, saved automatically by the paper-trading workflow." > README.md
+          git add -f state logs README.md
+          git commit -q -m "paper $MARKET run $(date -u +%Y-%m-%dT%H:%MZ)" || { echo "Nothing to save"; exit 0; }
+          git push -q origin paper-state
+          echo "Saved."

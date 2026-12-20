@@ -13,6 +13,9 @@ Optional regime filter ("market mood", price-based): if a market's recent volati
 in the top part of its own past year (`regime_quantile`), its size is multiplied by
 `regime_cut` (e.g. 0.5 = half size in stormy conditions).
 
+Per-market settings: `per_symbol: {PAXG/USD: {trend_ma_days: 200}}` overrides the defaults
+for one market (gold trends more slowly than crypto, for example).
+
 The strategy ONLY outputs target weights (fraction of equity, negative = short).
 It never sends orders; the risk manager and execution layer decide what trades.
 """
@@ -56,11 +59,17 @@ def stormy(df: pd.DataFrame, p: dict) -> bool:
     return bool(rolling.iloc[-1] > rolling.quantile(p.get("regime_quantile", 0.8)))
 
 
-def target_weights(universe: dict[str, pd.DataFrame], p: dict) -> dict[str, float]:
+def params_for(p: dict, sym: str) -> dict:
+    """Strategy settings for one market: the defaults, overridden by `per_symbol[sym]`."""
+    return {**p, **(p.get("per_symbol") or {}).get(sym, {})}
+
+
+def target_weights(universe: dict[str, pd.DataFrame], p0: dict) -> dict[str, float]:
     """Raw target weight per symbol (before risk limits). Negative = short."""
-    ppy = p.get("periods_per_year", 252)
     weights = {}
     for sym, df in universe.items():
+        p = params_for(p0, sym)
+        ppy = p.get("periods_per_year", 252)
         d = direction(df, p)
         if d == 0:
             weights[sym] = 0.0

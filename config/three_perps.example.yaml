@@ -1,0 +1,67 @@
+# THREE-MARKET BOT, PERPETUAL FUTURES (research and paper trading first)
+# BTC, HYPE and gold (xyz:GOLD, a HIP-3 market tracking XAU/USD) on Hyperliquid, settled in USDC.
+# Can go long OR short, with leverage capped at 2:1 (ASIC's retail limit for crypto derivatives).
+# WARNING: Hyperliquid is an on-chain venue outside Australian regulation: no Australian consumer
+# protection. Perps carry funding costs and can be liquidated. Use paper mode until the research
+# and paper results justify it, and get advice on whether you are eligible to trade them.
+# Copy to config/three_perps.yaml. Research data: python scripts/download_three.py
+account_name: member_a_three_perps
+live_confirmed: false
+mode: paper                # paper = real Hyperliquid prices, pretend account
+broker: sim                # sim (backtests) or perps (Hyperliquid via CCXT)
+account_currency: USDC
+
+symbols: ["BTC/USDC:USDC", "HYPE/USDC:USDC", "hip3:xyz:GOLD"]
+qty_step: 0.00001
+
+strategy:
+  allow_short: true        # perps can profit from downtrends too
+  periods_per_year: 365
+  trend_ma_days: 100
+  momentum_days: 90
+  vol_days: 60
+  target_vol_per_position: 0.20
+  regime_filter: true
+  regime_cut: 0.5
+  regime_quantile: 0.8
+  per_symbol:
+    "hip3:xyz:GOLD":
+      trend_ma_days: 200
+      momentum_days: 252
+      target_vol_per_position: 0.12
+    "HYPE/USDC:USDC":
+      trend_ma_days: 50
+      momentum_days: 60
+      target_vol_per_position: 0.15
+
+liquidity:
+  enabled: true
+  min_avg_daily_value: 5000000
+  max_pct_of_daily_value: 0.01
+  liquidity_days: 30
+
+risk:
+  max_position_pct: 0.80
+  position_caps:
+    "HYPE/USDC:USDC": 0.40
+  groups:
+    crypto:
+      symbols: ["BTC/USDC:USDC", "HYPE/USDC:USDC"]
+      max_gross: 1.20
+  max_gross_exposure: 2.0        # total longs + shorts <= 2x equity (ASIC retail cap 2:1)
+  max_leverage_per_market: 2     # leverage setting sent to the exchange
+  protective_stop_atr: 4         # exchange-side stop 4 x ATR away, limits a crash between daily runs
+  daily_loss_limit_pct: 0.06
+  max_drawdown_stop_pct: 0.30
+  max_orders_per_run: 6
+  rebalance_threshold: 0.03
+  price_sanity_pct: 0.15
+
+events:
+  "HYPE/USDC:USDC": []
+event_window_days: 1
+
+backtest:
+  start_cash: 10000
+  cost_bps: 6                    # Hyperliquid taker fee (~0.045%) + spread
+  financing_pct_per_year: 10     # funding: assume a 10%/yr cost on open positions (it varies, often paid by longs)

@@ -10,8 +10,8 @@ on:
       what:
         description: "What to run"
         type: choice
-        options: [crypto, forex, quant-lab, all]
-        default: crypto
+        options: [three-markets, crypto, forex, quant-lab, all]
+        default: three-markets
       quick:
         description: "Quick mode (smaller parameter grid, faster)"
         type: boolean
@@ -35,6 +35,13 @@ jobs:
 
       - name: Safety tests
         run: pytest -q
+
+      - name: Three-market research (BTC, HYPE, gold)
+        if: inputs.what == 'three-markets' || inputs.what == 'all'
+        run: |
+          python scripts/download_three.py --check
+          python run_research.py --config config/three_spot.example.yaml ${{ inputs.quick && '--quick' || '' }} --note "GitHub run: spot"
+          python run_research.py --config config/three_perps.example.yaml ${{ inputs.quick && '--quick' || '' }} --note "GitHub run: perps"
 
       - name: Crypto research
         if: inputs.what == 'crypto' || inputs.what == 'all'

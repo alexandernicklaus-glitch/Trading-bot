@@ -37,6 +37,32 @@ data -> strategy (trend + momentum) -> liquidity filter -> risk manager -> order
 | `bot/brokers/` | `sim`, `oanda`, `crypto` (CCXT), plus `ibkr` and `alpaca` |
 | `tests/test_risk.py` | Safety tests: must pass before going live |
 
+## The three-market bot: BTC, HYPE and gold
+
+Two ready-made settings files trade **BTC, HYPE and gold** with everything in this project: trend + momentum
+signals, volatility-based sizing, per-market settings (gold slower than crypto), the stormy-market filter,
+liquidity checks, a combined cap on BTC + HYPE (they move together), a smaller cap on HYPE, event windows
+for HYPE token unlocks, and all the account-level safety stops.
+
+| | `config/three_spot.example.yaml` (default) | `config/three_perps.example.yaml` |
+| --- | --- | --- |
+| Venue | Kraken (AUSTRAC-registered) | Hyperliquid (on-chain, outside Australian regulation) |
+| Markets | BTC/USD, HYPE/USD, **PAXG/USD** (gold token, 1 oz each) | BTC, HYPE perps, **xyz:GOLD** (XAU/USD perp) |
+| Direction | Long or cash | Long or short |
+| Leverage | None | Max 2:1 (ASIC retail cap for crypto derivatives) |
+| Extra costs | Exchange fee ~0.4% | Funding (assumed 10%/yr) + liquidation risk |
+| Protective stop | Not needed (no leverage) | Exchange-side stop at 4 x ATR |
+| Use for | Paper, then real money | Research and paper; real money only with advice |
+
+```bash
+python scripts/download_three.py --check       # BTC (Coinbase), HYPE (Hyperliquid), gold (gold futures)
+python run_research.py --config config/three_spot.example.yaml
+python run_research.py --config config/three_perps.example.yaml
+```
+
+GitHub: **research-reports** has a `three-markets` option, and **paper-trading** runs both versions with
+pretend money every day at 00:15 UTC. See **PLAYBOOK** in the docs for the reasoning behind every setting.
+
 ## No Python on your computer? Use GitHub
 
 **Option 1 – one-click research reports (GitHub Actions).** Repo > **Actions** > **research-reports** >
@@ -49,7 +75,14 @@ under repo Settings > Secrets and variables > Actions.
 and the tests run automatically. Type the same commands as below into its terminal. Free personal accounts get a
 monthly allowance (stop the codespace when you're done so it doesn't use it up).
 
-Neither option is for running the live bot: use a small cloud server for that (see "The pipeline").
+**Option 3 – automatic paper trading (GitHub Actions, free).** `.github/workflows/paper-trading.yml` runs the
+crypto bot with pretend money every day at 00:15 UTC (and forex on weekdays if OANDA practice secrets are set).
+The pretend account is saved after each run on a branch called `paper-state`. See each day's result under
+Actions > paper-trading (the run's summary shows the account). Check it any time in a codespace with
+`python scripts/account.py --config config/crypto.yaml`. Pause: add a file `KILL` containing `pause` to main.
+This workflow can only run in paper mode.
+
+None of these options is for running the live bot with real money: use a small cloud server for that (see "The pipeline").
 
 ## Quick start
 

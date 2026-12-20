@@ -41,6 +41,7 @@ Strategy: trend following with volatility-based sizing (forex and crypto).
 | `direction` | function | +1 uptrend, -1 downtrend (if shorts allowed), 0 no trend. |
 | `annual_vol` | function | Annualised volatility of daily returns over the last `days` bars. |
 | `stormy` | function | True if recent volatility is unusually high versus this market's own past year. |
+| `params_for` | function | Strategy settings for one market: the defaults, overridden by `per_symbol[sym]`. |
 | `target_weights` | function | Raw target weight per symbol (before risk limits). Negative = short. |
 
 ### `bot/engine.py`
@@ -50,6 +51,7 @@ The trading cycle shared by backtests and live runs:
 | Name | Type | What it does |
 | --- | --- | --- |
 | `plan_orders` | function | Return risk-checked orders plus a report of every decision. |
+| `event_blackout` | function | Markets inside an event window today, e.g. a HYPE token unlock: {symbol: event date}. |
 | `log_event` | function | Append one decision record to logs/<account>.jsonl. |
 
 ### `bot/risk.py`
@@ -65,7 +67,7 @@ Risk manager: has veto power over every order.
 | `RiskManager` | class | Holds the limits and the safety record (peak equity, today's start) for one account. |
 | `RiskManager.update_equity` | method | Record today's equity; sets the halt flag if the drawdown stop is reached. |
 | `RiskManager.can_trade` | method | Account-level gate: kill switch, drawdown halt, daily loss limit. |
-| `RiskManager.limit_weights` | method | Cap each position and total exposure (leverage), longs and shorts alike. |
+| `RiskManager.limit_weights` | method | Cap each position, each group of related markets, and total exposure (leverage). |
 | `RiskManager.check_orders` | method | Order-level checks: valid price, price sanity, liquidity cap, max orders. |
 
 ### `bot/liquidity.py`
@@ -311,6 +313,14 @@ Small helpers to build self-contained HTML research reports.
 
 ## Scripts
 
+### `scripts/account.py`
+
+Show an account: cash, holdings, value and profit since the start.
+
+| Name | Type | What it does |
+| --- | --- | --- |
+| `main` | function | Print the account summary for one settings file. |
+
 ### `scripts/alert.py`
 
 Send an alert from the command line:  python scripts/alert.py "message"
@@ -321,7 +331,7 @@ Fail if any settings file is looser than config/hard_limits.yaml, or if secrets 
 
 | Name | Type | What it does |
 | --- | --- | --- |
-| `market_type` | function | Forex or crypto, judged from the settings. |
+| `market_type` | function | Forex, crypto (spot) or perps, judged from the settings. |
 | `check_file` | function | Problems in one settings file versus the hard limits. |
 | `check_git_secrets` | function | Problems if .env, state/ or logs/ are tracked by git. |
 | `main` | function | Check all settings files; exit 1 if any problem is found. |
@@ -342,6 +352,18 @@ Download daily history for research (run on YOUR computer; needs internet).
 | --- | --- | --- |
 | `crypto` | function | Download daily crypto history from Kraken. |
 | `yahoo` | function | Download daily history for gold and ETFs from Yahoo Finance. |
+
+### `scripts/download_three.py`
+
+Download research history for the three-market bot (BTC, HYPE, gold) into data/.
+
+| Name | Type | What it does |
+| --- | --- | --- |
+| `ccxt_daily` | function | Daily candles from a CCXT exchange, paging from `start` to today. |
+| `yahoo_daily` | function | Daily bars from Yahoo Finance. |
+| `to_calendar_days` | function | Gold futures trade 5 days a week, but PAXG and gold perps trade 7. Fill weekends and |
+| `save` | function |  |
+| `main` | function | Download BTC, HYPE and gold history and save it under spot and perps names. |
 
 ### `scripts/list_functions.py`
 
@@ -450,3 +472,25 @@ Safety tests: run with `pytest`. These must always pass before going live.
 | `test_crypto_uptrend_buys_fraction_and_respects_cap` | function | Checks: crypto uptrend buys fraction and respects cap |
 | `test_hard_limit_check_catches_loosened_settings` | function | Checks: hard limit check catches loosened settings |
 | `test_example_settings_within_hard_limits` | function | Checks: example settings within hard limits |
+
+### `tests/test_three.py`
+
+Tests for the three-market bot: per-market settings, group caps, event windows, perps.
+
+| Name | Type | What it does |
+| --- | --- | --- |
+| `spot` | function | Test helper |
+| `perps` | function | Test helper |
+| `no_kill_file` | function | Test helper |
+| `up` | function | Test helper |
+| `test_per_symbol_settings_override_defaults` | function | Checks: per symbol settings override defaults |
+| `test_crypto_group_and_hype_caps` | function | Checks: crypto group and hype caps |
+| `test_perps_leverage_capped_at_two` | function | Checks: perps leverage capped at two |
+| `test_event_window_blocks_new_positions_but_allows_exits` | function | Checks: event window blocks new positions but allows exits |
+| `test_perps_symbols_convert_to_account_currency` | function | Checks: perps symbols convert to account currency |
+| `test_resolve_hip3_gold` | function | Checks: resolve hip3 gold |
+| `test_hard_limits_for_three_market_settings` | function | Checks: hard limits for three market settings |
+| `FakeEx` | class | Test helper |
+| `FakeEx.fetch_ticker` | method | Test helper |
+| `FakeEx.amount_to_precision` | method | Test helper |
+| `test_perps_paper_ledger_long_and_short` | function | Checks: perps paper ledger long and short |
